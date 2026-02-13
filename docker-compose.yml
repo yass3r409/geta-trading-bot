@@ -1,0 +1,96 @@
+version: '3.8'
+
+services:
+  # بوت التداول الرئيسي
+  trading-bot:
+    build: .
+    container_name: geta-trading-bot
+    environment:
+      - GETA_API_KEY=${GETA_API_KEY}
+      - GETA_API_SECRET=${GETA_API_SECRET}
+      - INITIAL_CAPITAL=${INITIAL_CAPITAL:-10000}
+      - LOG_LEVEL=INFO
+      - MONGODB_URI=mongodb://mongodb:27017
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - mongodb
+      - redis
+    volumes:
+      - ./logs:/app/logs
+      - ./.env:/app/.env:ro
+    networks:
+      - trading-network
+    restart: always
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # قاعدة البيانات MongoDB
+  mongodb:
+    image: mongo:7.0
+    container_name: trading-bot-mongodb
+    environment:
+      MONGO_INITDB_DATABASE: trading_bot
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+      - mongodb-config:/data/configdb
+    networks:
+      - trading-network
+    restart: always
+
+  # Redis للتخزين المؤقت
+  redis:
+    image: redis:7-alpine
+    container_name: trading-bot-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - trading-network
+    restart: always
+    command: redis-server --appendonly yes
+
+  # Grafana لمراقبة الأداء (اختياري)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: trading-bot-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - trading-network
+    restart: always
+
+  # Prometheus لجمع المقاييس (اختياري)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: trading-bot-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - trading-network
+    restart: always
+
+volumes:
+  mongodb-data:
+  mongodb-config:
+  redis-data:
+  grafana-data:
+  prometheus-data:
+
+networks:
+  trading-network:
+    driver: bridge
