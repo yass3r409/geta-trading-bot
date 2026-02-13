@@ -3,9 +3,22 @@ import hashlib
 import hmac
 import time
 import json
-from typing import Dict, List, Optional
 import logging
-from config import config
+from typing import Dict, List, Optional
+
+# --- إعدادات التكوين (تم دمجها هنا) ---
+class Config:
+    # مفاتيح API الخاصة بك
+    API_KEY = "63832a3483333ffc8d6018f5eddf1c42"
+    API_SECRET = "ea22982f8fd8922489d8da81e54fecd2982c798cd909f3d01954e981870309a6"
+    
+    # إعدادات أخرى
+    GETA_API_URL = "https://api.geta.com"  # تأكد من صحة الرابط الأساسي للمنصة
+    LOG_LEVEL = logging.INFO
+    MAX_RETRIES = 3
+    RETRY_DELAY = 1
+
+config = Config()
 
 logging.basicConfig(level=config.LOG_LEVEL)
 logger = logging.getLogger(__name__)
@@ -55,6 +68,7 @@ class GetaAPI:
                     if method.upper() == 'GET':
                         response = self.session.get(url, params=signed_params, timeout=10)
                     else:
+                        # ملاحظة: بعض المنصات تتطلب إرسال التوقيع في الهيدر أو الجسم، هنا نرسله كـ JSON/Params حسب الكود الأصلي
                         response = self.session.post(url, json=signed_params, timeout=10)
                     
                     response.raise_for_status()
@@ -96,14 +110,7 @@ class GetaAPI:
         })
     
     def create_order(self, symbol: str, side: str, quantity: float, price: float = None) -> Dict:
-        """إنشاء أمر تداول جديد
-        
-        Args:
-            symbol: زوج التداول (BTC/USDT)
-            side: نوع الأمر (buy/sell)
-            quantity: الكمية
-            price: السعر (اختياري للأوامر السوقية)
-        """
+        """إنشاء أمر تداول جديد"""
         params = {
             'symbol': symbol,
             'side': side,
@@ -143,12 +150,14 @@ class GetaAPI:
 
 # مثال على الاستخدام
 if __name__ == "__main__":
+    # استخدام المفاتيح المعرفة في كلاس Config بالأعلى
     api = GetaAPI(config.API_KEY, config.API_SECRET)
     
     # اختبار الاتصال
     print("🔄 اختبار الاتصال بـ API...")
     try:
+        # ملاحظة: قد تفشل هذه الخطوة إذا كان رابط base_url غير صحيح
         account = api.get_account_info()
         print(f"✅ تم الاتصال بنجاح: {account}")
     except Exception as e:
-        print(f"❌ فشل الاتصال: {e}")
+        print(f"❌ فشل الاتصال (تأكد من صحة الرابط Base URL): {e}")
